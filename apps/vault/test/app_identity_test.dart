@@ -16,18 +16,26 @@ class _UnavailableCore implements VaultFfiService {
 }
 
 void main() {
-  test('the Android launcher and iOS home screen show the store name', () {
+  test('the Android launcher shows the store name', () {
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     expect(RegExp(r'android:label="([^"]*)"').firstMatch(manifest)?.group(1),
         _name);
-    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+  });
+
+  // The public source snapshot ships the Android runner only, so the iOS
+  // check runs where ios/Runner exists and is reported as skipped elsewhere.
+  final plist = File('ios/Runner/Info.plist');
+  test('the iOS home screen shows the store name', () {
     expect(
         RegExp(r'<key>CFBundleDisplayName</key>\s*<string>([^<]*)</string>')
-            .firstMatch(plist)
+            .firstMatch(plist.readAsStringSync())
             ?.group(1),
         _name);
-  });
+  },
+      skip: plist.existsSync()
+          ? false
+          : 'ios/Runner/Info.plist is not part of this source tree');
 
   testWidgets('the task switcher shows the store name', (tester) async {
     await tester
