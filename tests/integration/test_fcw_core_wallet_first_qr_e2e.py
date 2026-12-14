@@ -23,12 +23,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+from tests.host_native import native_library
+
 
 def _load_dll(name: str) -> ctypes.CDLL:
-    release_path = REPO_ROOT / "target" / "release" / name
-    debug_path = REPO_ROOT / "target" / "debug" / name
-    override = os.environ.get(name.removesuffix(".dll").upper() + "_PATH")
-    target = Path(override) if override else (release_path if release_path.exists() else debug_path)
+    target = native_library(name.removesuffix(".dll"), profiles=("release", "debug"))
     assert target.exists(), f"Build the production native library before running host contracts: {target}"
     return ctypes.CDLL(str(target))
 
