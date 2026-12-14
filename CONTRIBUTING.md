@@ -24,8 +24,11 @@ export WALLET_FFI_PATH=... VAULT_FFI_PATH=...   # host libraries from target/deb
 # in each changed Flutter package or app, and in apps/wallet and apps/vault
 # when a shared package changes:
 flutter pub get && flutter analyze && flutter test
-python3 -m pytest tests -q                       # when Python tests or tools change
+python3 -m pytest tests -q                       # when Python tests or tools change; see tests/README.md
+python3 tools/update_contents_manifest.py        # last, when any tracked file changed
 ```
+
+On macOS and Linux, `tools/host_checks.sh` runs the Rust, Flutter and Python checks above in one go, including the extra library build the older Python suites need.
 
 - `flutter analyze` must report no issues.
 - Every fix needs a regression test that fails without the fix.
