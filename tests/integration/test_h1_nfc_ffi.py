@@ -14,10 +14,12 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+from tests.host_native import native_library
+
 def get_vault_ffi():
-    dll_path = REPO_ROOT / "target" / "debug" / "vault_ffi.dll"
+    dll_path = native_library("vault_ffi")
     if not dll_path.exists():
-        pytest.skip(f"vault_ffi.dll not found at {dll_path}")
+        pytest.skip(f"vault_ffi host library not found at {dll_path}")
 
     lib = ctypes.CDLL(str(dll_path))
 

@@ -18,7 +18,10 @@ from Crypto.Hash import keccak
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 ORACLE_DIR = REPO_ROOT / "tools" / "reference_oracle"
 FIXTURES_FILE = ORACLE_DIR / "fixtures" / "public_vectors.json"
-RUST_BIN = ORACLE_DIR / "target" / "release" / "reference_oracle.exe"
+sys.path.insert(0, str(REPO_ROOT))
+from tests.host_native import reference_oracle_binary  # noqa: E402
+
+RUST_BIN = reference_oracle_binary()
 PYTHON_SCRIPT = ORACLE_DIR / "oracle_b.py"
 VERIFY_SCRIPT = ORACLE_DIR / "verify_device_import.py"
 
@@ -34,6 +37,12 @@ def test_dual_algorithm_cross_derivation_fuzz(env_with_rust):
     # Add tests/adversarial to path
     sys.path.insert(0, str(Path(__file__).parent))
     from run_adversarial_challenge import generate_fuzz_vectors
+
+    if not RUST_BIN.is_file():
+        pytest.fail(
+            f"Rust reference oracle not built: {RUST_BIN}. "
+            "Build it with: cargo build --release --locked -p reference_oracle"
+        )
 
     vectors = generate_fuzz_vectors()
     orig_content = FIXTURES_FILE.read_text(encoding="utf-8")

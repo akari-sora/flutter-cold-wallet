@@ -24,13 +24,17 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+from tests.host_native import fixture_library, has_test_fixtures
+
 # --- FFI Helper Wrappers ---
 
 def get_vault_ffi():
-    dll_path = REPO_ROOT / "target" / "debug" / "vault_ffi.dll"
+    dll_path = fixture_library("vault_ffi")
     if not dll_path.exists():
-        pytest.skip(f"vault_ffi.dll not found at {dll_path}")
+        pytest.skip(f"vault_ffi host library not found at {dll_path}")
     lib = ctypes.CDLL(str(dll_path))
+    if not has_test_fixtures("vault_ffi", lib):
+        pytest.skip(f"{dll_path} was built without --features test-fixtures (see tests/host_native.py)")
 
     lib.vault_init.restype = ctypes.c_int32
     lib.vault_load_test_mnemonic.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
@@ -57,9 +61,9 @@ def get_vault_ffi():
 
 
 def get_wallet_ffi():
-    dll_path = REPO_ROOT / "target" / "debug" / "wallet_ffi.dll"
+    dll_path = fixture_library("wallet_ffi")
     if not dll_path.exists():
-        pytest.skip(f"wallet_ffi.dll not found at {dll_path}")
+        pytest.skip(f"wallet_ffi host library not found at {dll_path}")
     lib = ctypes.CDLL(str(dll_path))
 
     lib.wallet_verify_signature.argtypes = [

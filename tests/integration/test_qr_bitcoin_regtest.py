@@ -12,13 +12,15 @@ import urllib.request
 import uuid
 
 import pytest
-from tests.integration.test_qr_real_node import Native, ROOT, PASSWORD
+from tests.host_native import bitcoind_default_path
+from tests.integration.test_qr_real_node import ROOT, Native, PASSWORD, _missing_node_tool
 
 
 @pytest.fixture
 def bitcoin(tmp_path):
-    exe = Path(os.environ.get("BITCOIND_PATH", ROOT / "target/test-tools/bitcoin-31.1/bin/bitcoind.exe"))
-    assert exe.exists(), "Verified Bitcoin Core regtest executable required"
+    exe = Path(os.environ.get("BITCOIND_PATH") or bitcoind_default_path())
+    if not exe.exists():
+        _missing_node_tool(f"Verified Bitcoin Core regtest executable required: set BITCOIND_PATH or place it at {exe}")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

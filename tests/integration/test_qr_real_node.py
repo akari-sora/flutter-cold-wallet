@@ -18,6 +18,8 @@ import uuid
 import pytest
 from eth_utils import keccak
 
+from tests.host_native import native_library
+
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
 CHAIN = 11155111  # Anvil local chain with Sepolia policy, no public RPC connection.
@@ -43,7 +45,7 @@ def rlp(value):
 
 class Native:
     def __init__(self, name):
-        path = Path(os.environ.get(name.upper() + "_PATH", ROOT / "target" / "release" / (name + ".dll")))
+        path = native_library(name, profiles=("release",))
         assert path.exists(), f"Required native build missing: {path}"
         self.lib = ctypes.CDLL(str(path))
         self.prefix = name.split("_")[0]
@@ -66,10 +68,24 @@ class Native:
         assert getattr(self.lib, self.prefix + "_init")() == 0
 
 
+def _missing_node_tool(message):
+    """Fail closed when a real node binary is absent; skip only on explicit opt-in.
+
+    These suites are evidence from a real node, so a missing binary is a
+    failure by default. Set FCW_ALLOW_MISSING_NODE_TOOLS=1 to skip them on
+    a machine without Foundry or Bitcoin Core, the same way
+    FCW_ALLOW_MISSING_FFI_DLL=1 works for the host FFI libraries.
+    """
+    if os.environ.get("FCW_ALLOW_MISSING_NODE_TOOLS") == "1":
+        pytest.skip(message)
+    pytest.fail(message)
+
+
 @pytest.fixture
 def anvil():
     exe = shutil.which("anvil")
-    assert exe, "Real Anvil executable is required, no mock fallback"
+    if not exe:
+        _missing_node_tool("Real Anvil executable is required, no mock fallback (install Foundry and put anvil on PATH)")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

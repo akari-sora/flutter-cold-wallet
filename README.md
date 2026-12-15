@@ -138,13 +138,13 @@ Versions are the ones the project is built and tested with; `tools/release_check
 | cargo-ndk | 4.1.2 | Android native libraries |
 | Android SDK + NDK | NDK 27.0.12077973, JDK 17 | Android builds (Vault `minSdk` 28) |
 | Python | 3.11, plus `python3 -m pip install -r tests/requirements.txt` | host tests and tools |
-| Foundry (`anvil`, `forge`) | any recent release | optional: `tests/integration/test_qr_real_node.py` |
-| Bitcoin Core (`bitcoind`) | 30.2 or 31.1 were used | optional: `tests/integration/test_qr_bitcoin_regtest.py` |
-| Xcode + CocoaPods | Xcode 26.3 was used | iOS only (macOS) |
+| Foundry (`anvil`, `forge`) | any recent release | `tests/integration/test_qr_real_node.py` (fails without it unless `FCW_ALLOW_MISSING_NODE_TOOLS=1`) |
+| Bitcoin Core (`bitcoind`) | 30.2 or 31.1 were used | `tests/integration/test_qr_bitcoin_regtest.py` (same switch) |
+| Xcode + CocoaPods | Xcode 26.3 was used | iOS only (macOS); the iOS runner is not part of this source snapshot, see [iOS](#ios-macos-only) |
 
 ## Build and test
 
-All commands run from the repository root unless noted.
+All commands run from the repository root unless noted. On macOS and Linux, `tools/host_checks.sh` runs the Rust, Flutter and Python steps below in one go (`tools/host_checks.sh rust python` runs only the named stages).
 
 ### Rust core
 
@@ -185,11 +185,14 @@ When `WALLET_FFI_PATH` is set, `apps/wallet/test/public_journey_composition_test
 ### Python host tests
 
 ```sh
+# the older host-FFI suites need the test-only exports, built into their own directory
+cargo build --locked -p wallet_ffi -p vault_ffi --features test-fixtures --target-dir target/test-fixtures
+cargo build --release --locked -p reference_oracle
 python3 -m pip install -r tests/requirements.txt
 python3 -m pytest tests -q
 ```
 
-Several older host-FFI suites (`tests/integration/test_g3*`, `test_g4*`, `test_g6*`, `test_g7*`) load `target/debug/*.dll` and skip on macOS and Linux; `test_fcw_core_wallet_first_qr_e2e.py` honours `WALLET_FFI_PATH` / `VAULT_FFI_PATH`. A few release-check tests expect a Windows host.
+The suites find the host libraries on Windows, macOS and Linux through `tests/host_native.py`. `tests/integration/test_g3*`, `test_g4*`, `test_g6*`, `test_g7*` and `test_h2*` need the `test-fixtures` build above; the libraries built for the apps deliberately leave those exports out. `test_qr_real_node.py` and `test_qr_bitcoin_regtest.py` need release libraries plus a local `anvil` / `bitcoind`, and fail without them unless `FCW_ALLOW_MISSING_NODE_TOOLS=1` is set. The APK and Play bundle inspection tests skip without Android SDK tools. [tests/README.md](tests/README.md) lists what each suite needs, every environment switch and the expected result.
 
 ### Android APKs
 
@@ -209,6 +212,8 @@ Windows: `./tools/build_android_qr.ps1` runs the same steps (PowerShell only) an
 
 ### iOS (macOS only)
 
+This public source snapshot covers the Android r25 release: it does not include `apps/*/ios` or `tools/build_ios_core.sh`, so the commands below describe the full development tree and cannot be run from this repository alone.
+
 ```sh
 bash tools/build_ios_core.sh            # Rust static libraries for device and simulator
 cd apps/wallet && flutter build ios --no-codesign   # likewise in apps/vault
@@ -224,12 +229,14 @@ cd apps/wallet && flutter build ios --no-codesign   # likewise in apps/vault
 | `packages/public_models`, `packages/qr_ui`, `packages/design_system` | shared Dart models and FFI bindings, QR scanner/player widgets, UI components |
 | `crates/` | Rust core: `public_core` (parsing, policy, verification), `ur_adapter` (bounded BC-UR / CBOR), `vault_core` (keys and signing), `wallet_ffi` / `vault_ffi` (C ABI for each app), `signer_router`, `nfc_protocol` (deferred NFC transport) |
 | `tools/build_android_qr.ps1` | Windows PowerShell build of both Android APKs (see above) |
-| `tools/build_ios_core.sh` | macOS build of the iOS static libraries |
+| `tools/build_ios_core.sh` | macOS build of the iOS static libraries (not included in this source snapshot) |
+| `tools/host_checks.sh` | macOS / Linux: runs the Rust, Flutter and Python host checks from [Build and test](#build-and-test) in order |
+| `tools/update_contents_manifest.py` | rewrites or checks `CONTENTS.sha256` after files in this tree change (see [PUBLICATION.md](PUBLICATION.md)) |
 | `tools/release_checks/` | host checks: `check_env.py` (toolchain audit, Windows-oriented), `check_sources.py` (pins and license rows in `docs/sources.md`), `verify_qr_apks.py` (inspects built APKs; Windows-only), `verify_play_bundle.py` and `android_sdk.py` (offline Play bundle checks with cross-platform tool discovery; see [its README](tools/release_checks/README.md)), `adversarial_sources_challenge.py` (negative tests for `check_sources.py`; also fetches the source URLs) |
 | `tools/reference_oracle/` | test tool: independent Rust and Python derivations of addresses from public BIP-39 vectors (`cross_verify.py` compares them), an iOS toolchain audit, and `verify_device_import.py`, which checks an Android UI dump of the OKX app against the expected public-vector address |
 | `tools/okx_probe/` | test tool: Rust CLI that produces Keystone-format pairing URs and an animated QR page from the public test vector, for OKX interoperability checks |
 | `tools/nfc_probe/` | test tool: Android app and adb runner for the deferred NFC transport. Its "vault" always uses the public `abandon … about` mnemonic; never use it with real funds. See its README |
-| `tests/integration/`, `tests/protocol/`, `tests/adversarial/`, `tests/release_checks/`, `tests/test_nfc_*.py` | Python host tests (FFI flows, real Anvil / regtest runs, UR/CBOR protocol and adversarial inputs, tool tests, NFC APDU and runner logic) |
+| `tests/integration/`, `tests/protocol/`, `tests/adversarial/`, `tests/release_checks/`, `tests/test_nfc_*.py` | Python host tests (FFI flows, real Anvil / regtest runs, UR/CBOR protocol and adversarial inputs, tool tests, NFC APDU and runner logic); see [tests/README.md](tests/README.md) |
 | `tests/android/public_review_observer/` | test tool: read-only Android helper APK that reads the Vault's public transaction-review screen during emulator runs (`build.ps1`, PowerShell) |
 | `tests/fixtures/` | `local_token` (Foundry ERC-20 test token), `okx_ui_dump` (UI dumps that show only the public test-vector address) |
 
@@ -243,4 +250,4 @@ Known friction point: the AGPL's conditions are widely considered incompatible w
 
 ## Security and contributing
 
-Canonical repository: <https://gitlab.com/aa22396584/flutter-cold-wallet>. See [SECURITY.md](SECURITY.md) for the current security reporting route and its limitations. See [SECURITY.md](SECURITY.md) for the current reporting limitation; never post a real mnemonic, private key or password anywhere. Contribution terms are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+Canonical repository: <https://gitlab.com/aa22396584/flutter-cold-wallet>. See [SECURITY.md](SECURITY.md) for the current security reporting route and its limitations; never post a real mnemonic, private key or password anywhere. Contribution terms are documented in [CONTRIBUTING.md](CONTRIBUTING.md).

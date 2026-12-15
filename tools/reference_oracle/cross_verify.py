@@ -43,8 +43,15 @@ def main():
 
     # 1. Run Algorithm A (Rust)
     print("[1/3] Executing Algorithm A (Rust Native)...")
-    rust_bin_exe = oracle_dir / "target" / "release" / "reference_oracle.exe"
-    if rust_bin_exe.is_file():
+    exe_name = "reference_oracle.exe" if sys.platform == "win32" else "reference_oracle"
+    # The crate is a workspace member, so cargo writes to the workspace target/;
+    # a build with its own target directory writes under tools/reference_oracle/target.
+    rust_bin_candidates = [
+        repo_root / "target" / "release" / exe_name,
+        oracle_dir / "target" / "release" / exe_name,
+    ]
+    rust_bin_exe = next((p for p in rust_bin_candidates if p.is_file()), None)
+    if rust_bin_exe is not None:
         stdout_a = run_cmd([str(rust_bin_exe)], cwd=repo_root, env=env)
     else:
         stdout_a = run_cmd("cargo run --release --manifest-path tools/reference_oracle/Cargo.toml", cwd=repo_root, env=env)
