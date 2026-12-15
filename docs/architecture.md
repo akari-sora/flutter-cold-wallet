@@ -28,28 +28,33 @@ fcw/
     public_models/              # Shared Dart DTOs (strictly zero secret fields)
     qr_ui/                      # Camera barcode scanner and animated fountain QR widgets
     design_system/              # Shared UI components (strictly zero telemetry/analytics)
-    vault_platform_security/    # Android Keystore / iOS Keychain platform channel integration
   crates/
     public_core/                # Public key derivation, transaction encoding/decoding, verification
     ur_adapter/                 # BC-UR & CBOR bounded parser (<=128 KiB, <=16 depth)
     vault_core/                 # Key derivation, policy engine, zeroize signing, state machine
     wallet_ffi/                 # FFI for watch-only Wallet (strictly no vault_core dependency)
     vault_ffi/                  # FFI for offline Vault (exposes only opaque PreparedRequest handles)
+    signer_router/              # Signing-request state machine and signer backend routing
+    nfc_protocol/               # APDU protocol for the deferred NFC transport
   tools/
     okx_probe/                  # Standalone OKX crypto-multi-accounts probe CLI
     reference_oracle/           # Independent address and transaction signature cross-verification oracle
     release_checks/             # Artifact checksums, manifest audit, environment verification
+    nfc_probe/                  # Android test app and adb runner for the deferred NFC transport
   tests/
-    vectors/                    # BIP-39, BIP-32, EIP-155, EIP-1559 standard vectors
     protocol/                   # UR roundtrip & boundary checks
-    security/                   # Fail-closed policy & negative state machine tests
-    integration/                # End-to-end flow tests
+    adversarial/                # Malformed-input and cross-derivation challenges
+    integration/                # End-to-end flow tests through the FFI libraries
+    release_checks/             # Tests of the release tools
+    fixtures/                   # Local ERC-20 test token, public-vector UI dumps
   docs/
     sources.md                  # S01~S30 pinned sources & commits
     threat-model.md             # Threat model & trust boundaries
     architecture.md             # Architecture overview & FFI state machine
-    ADR/                        # Architecture Decision Records 001~004
+    ADR/                        # Architecture Decision Records 001~005
 ```
+
+The tree above matches this repository as of the 1.2.1+10 source snapshot. The Android Keystore integration lives in the Vault app's own Android code (section 4), not in a separate `vault_platform_security` package, and standard test vectors live beside the tests and tools that use them (`crates/*/tests`, `tools/reference_oracle/fixtures`) instead of a `tests/vectors` directory.
 
 ---
 

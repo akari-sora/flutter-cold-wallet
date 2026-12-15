@@ -51,7 +51,10 @@ from Crypto.Hash import keccak
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 ORACLE_DIR = REPO_ROOT / "tools" / "reference_oracle"
 FIXTURES_FILE = ORACLE_DIR / "fixtures" / "public_vectors.json"
-RUST_BIN = ORACLE_DIR / "target" / "release" / "reference_oracle.exe"
+sys.path.insert(0, str(REPO_ROOT))
+from tests.host_native import reference_oracle_binary  # noqa: E402
+
+RUST_BIN = reference_oracle_binary()
 PYTHON_SCRIPT = ORACLE_DIR / "oracle_b.py"
 VERIFY_SCRIPT = ORACLE_DIR / "verify_device_import.py"
 

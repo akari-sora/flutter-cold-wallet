@@ -45,6 +45,8 @@ pytestmark = [
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+from tests.host_native import fixture_library, has_test_fixtures
+
 TEST_MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 EXPECTED_ADDRESS = "0x9858effd232b4033e47d90003d41ec34ecaeda94"
 USDC_SEPOLIA = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
@@ -101,12 +103,17 @@ def encode_erc20_transfer_calldata(recipient: str, amount_int: int) -> bytes:
 
 
 def get_vault_ffi():
-    dll_path = REPO_ROOT / "target" / "debug" / "vault_ffi.dll"
+    dll_path = fixture_library("vault_ffi")
     if not dll_path.exists():
         if os.environ.get("FCW_ALLOW_MISSING_FFI_DLL") == "1":
-            pytest.skip(f"vault_ffi.dll not found at {dll_path}")
+            pytest.skip(f"vault_ffi host library not found at {dll_path}")
         pytest.fail(f"Required native FFI artifact missing: {dll_path}")
     lib = ctypes.CDLL(str(dll_path))
+    if not has_test_fixtures("vault_ffi", lib):
+        message = f"{dll_path} was built without --features test-fixtures (see tests/host_native.py)"
+        if os.environ.get("FCW_ALLOW_MISSING_FFI_DLL") == "1":
+            pytest.skip(message)
+        pytest.fail(message)
 
     lib.vault_init.restype = ctypes.c_int32
 
@@ -176,10 +183,10 @@ def get_vault_ffi():
 
 
 def get_wallet_ffi():
-    dll_path = REPO_ROOT / "target" / "debug" / "wallet_ffi.dll"
+    dll_path = fixture_library("wallet_ffi")
     if not dll_path.exists():
         if os.environ.get("FCW_ALLOW_MISSING_FFI_DLL") == "1":
-            pytest.skip(f"wallet_ffi.dll not found at {dll_path}")
+            pytest.skip(f"wallet_ffi host library not found at {dll_path}")
         pytest.fail(f"Required native FFI artifact missing: {dll_path}")
     lib = ctypes.CDLL(str(dll_path))
 
@@ -887,7 +894,7 @@ assert st2["primitive_sign_invocations"] == 1
 assert lib.vault_get_primitive_sign_count() == 1
 print("SUBPROCESS_VAULT_CANCEL_OK")
 """
-        dll_path = REPO_ROOT / "target" / "debug" / "vault_ffi.dll"
+        dll_path = fixture_library("vault_ffi")
         proc = sp.run([sys.executable, "-c", code, str(dll_path), valid_rlp_hex], capture_output=True, text=True, timeout=15)
         assert proc.returncode == 0, f"Subprocess crashed rc={proc.returncode} stderr={proc.stderr}"
         assert "SUBPROCESS_VAULT_CANCEL_OK" in proc.stdout
